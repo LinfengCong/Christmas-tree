@@ -1290,7 +1290,7 @@ async function startCamera() {
 els.startCamera.addEventListener("click", startCamera);
 els.startDemo.addEventListener("click", () => {
   enterExperience(false);
-  showToast("漫游模式 · 拖拽旋转，滚轮缩放，也可上传照片", 4200);
+  if (!isSharedAlbum) showToast("漫游模式 · 拖拽旋转，滚轮缩放，也可上传照片", 4200);
 });
 
 els.cameraToggle.addEventListener("click", () => {

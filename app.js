@@ -34,6 +34,7 @@ const els = {
   trail: $("trail-canvas"),
   fullscreen: $("fullscreen-btn"),
   memoryBtn: $("memory-btn"),
+  randomPhotoBtn: $("random-photo-btn"),
   memoryPanel: $("memory-panel"),
   memoryScrim: $("panel-scrim"),
   memoryClose: $("memory-close"),
@@ -958,6 +959,13 @@ function closeViewer(silent = false) {
 // 手动关闭入口（点击照片、背景、关闭按钮或 Esc）
 bus.on("photo:selected", openViewer);
 els.viewer.addEventListener("click", () => closeViewer());
+els.randomPhotoBtn.addEventListener("click", () => {
+  if (!photos.length) {
+    showToast("还没有照片，请先在「回忆」中添加照片");
+    return;
+  }
+  openViewer(photos[Math.floor(Math.random() * photos.length)]);
+});
 
 /* ============================================================
    八、回忆面板（照片墙）

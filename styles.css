@@ -1926,6 +1926,16 @@ textarea:focus {
   .topbar {
     padding-left: 27px;
     padding-right: 26px;
+    flex-wrap: wrap;
+    gap: 12px;
+  }
+
+  .top-actions {
+    flex-shrink: 0;
+  }
+
+  .icon-btn--wide span {
+    display: none;
   }
 
   .masthead h1 {

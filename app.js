@@ -1010,6 +1010,43 @@ bus.on("photo:added", renderMemory);
 bus.on("photo:removed", renderMemory);
 renderMemory();
 
+// 只保存图片和标题，避免把 Three.js 运行对象写入本机相册。
+let photoDb = null;
+const photoStorageReady = (async () => {
+  try {
+    const db = await new Promise((resolve, reject) => {
+      const request = indexedDB.open("xmas-photos-v1:" + new URL(".", location.href).pathname, 1);
+      request.onupgradeneeded = () => request.result.createObjectStore("album");
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => reject(request.error);
+    });
+    const saved = await new Promise((resolve, reject) => {
+      const request = db.transaction("album").objectStore("album").get("photos");
+      request.onsuccess = () => resolve(request.result || []);
+      request.onerror = () => reject(request.error);
+    });
+    saved.forEach(rec => addPhoto(rec.src, rec.caption));
+    photoDb = db;
+  } catch (e) {
+    console.warn("本机相册读取失败", e);
+  }
+  bus.on("photo:added", savePhotos);
+  bus.on("photo:removed", savePhotos);
+})();
+
+function savePhotos() {
+  const failed = () => queueMicrotask(() => showToast("照片未能保存到本机，请检查浏览器存储权限或剩余空间", 5000));
+  if (!photoDb) { failed(); return; }
+  try {
+    const transaction = photoDb.transaction("album", "readwrite");
+    transaction.objectStore("album").put(photos.map(({ src, caption }) => ({ src, caption })), "photos");
+    transaction.onabort = failed;
+  } catch (e) {
+    console.warn("本机相册保存失败", e);
+    failed();
+  }
+}
+
 function openMemory() {
   els.memoryPanel.classList.add("is-open");
   els.memoryScrim.classList.add("is-open");
@@ -1025,7 +1062,9 @@ els.memoryClose.addEventListener("click", closeMemory);
 els.memoryScrim.addEventListener("click", closeMemory);
 
 /** 批量添加图片文件 */
-function addFiles(files) {
+async function addFiles(files) {
+  files = [...files];
+  await photoStorageReady;
   let n = 0;
   for (const f of files) {
     if (!f.type.startsWith("image/")) continue;
@@ -1051,7 +1090,8 @@ els.fileInput.addEventListener("change", (e) => { addFiles(e.target.files); e.ta
 els.dropzone.addEventListener("drop", (e) => addFiles(e.dataTransfer.files));
 
 /** 通过“文档”批量插入：每行一个图片链接 / data:image / 本地图片路径 */
-els.textAdd.addEventListener("click", () => {
+els.textAdd.addEventListener("click", async () => {
+  await photoStorageReady;
   const text = els.textInput.value.trim();
   if (!text) { showToast("先粘贴图片链接或路径"); return; }
   const tokens = text.split(/[\s,，、;；]+/).filter(Boolean);
@@ -1078,6 +1118,7 @@ let localPhotosLoaded = false;
 async function loadLocalPhotos() {
   if (localPhotosLoaded) return;
   localPhotosLoaded = true;
+  await photoStorageReady;
   try {
     const res = await fetch("./api/photos");
     if (!res.ok) return;

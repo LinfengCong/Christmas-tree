@@ -48,7 +48,6 @@ const els = {
   viewerImage: $("focus-image"),
   viewerTitle: $("viewer-title"),
   viewerDesc: $("viewer-desc"),
-  viewerClose: $("viewer-close"),
   toast: $("toast"),
   toastText: $("toast-text"),
   toastStar: $("toast-star"),
@@ -92,7 +91,6 @@ const pinchSince = [0, 0];
 const pointSince = [0, 0];
 const okSince = [0, 0];
 let viewerState = { open: false, id: null, anim: null, capAnim: null, closeAnim: null };
-let viewerAutoCloseTimer = null;
 
 // OK 文案展示状态
 let wishAnimating = false;
@@ -805,11 +803,6 @@ function updateHUD() {
 }
 
 /* ============================================================
-   六、照片查看器常量
-   ============================================================ */
-const VIEWER_SHOW_MS = 3000;   // 大图展示多久后自动关闭
-
-/* ============================================================
    六·五、OK 手势 —— 粒子四散 + 中央随机文案
    ============================================================ */
 // 小众、简洁、克制的高级短句（中文 + 一句英文落款）
@@ -942,16 +935,9 @@ function openViewer(rec) {
   ], { duration: 800, delay: 260, easing: "cubic-bezier(0.16,1,0.3,1)", fill: "forwards" });
 
   highlightPhoto(rec.id, true);
-
-  // 展示后自动关闭，无需手动点
-  clearTimeout(viewerAutoCloseTimer);
-  viewerAutoCloseTimer = setTimeout(() => {
-    if (viewerState.open && viewerState.id === rec.id) closeViewer();
-  }, VIEWER_SHOW_MS);
 }
 
 function closeViewer(silent = false) {
-  clearTimeout(viewerAutoCloseTimer);
   if (viewerState.open && !silent) {
     viewerState.closeAnim = els.viewerCard.animate([
       { opacity: 1, transform: "scale(1)" },
@@ -969,9 +955,9 @@ function closeViewer(silent = false) {
   root.classList.remove("viewer-open");
 }
 
-// 手动关闭入口（键盘/无障碍），展示后也会自动关闭
-els.viewerClose.addEventListener("click", () => closeViewer());
-els.viewer.querySelector(".photo-viewer__backdrop").addEventListener("click", () => closeViewer());
+// 手动关闭入口（点击照片、背景、关闭按钮或 Esc）
+bus.on("photo:selected", openViewer);
+els.viewer.addEventListener("click", () => closeViewer());
 
 /* ============================================================
    八、回忆面板（照片墙）

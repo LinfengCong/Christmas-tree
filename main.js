@@ -585,6 +585,34 @@ export function bootScene() {
   controls.maxPolarAngle = Math.PI * 0.88;
   controls.target.set(0, 0.4, 0);
 
+  const photoRaycaster = new THREE.Raycaster();
+  const photoPointer = new THREE.Vector2();
+  let photoPress = null;
+  canvas.addEventListener("pointerdown", (e) => {
+    photoPress = e.isPrimary && e.button === 0 ? { id: e.pointerId, x: e.clientX, y: e.clientY } : null;
+  });
+  canvas.addEventListener("pointermove", (e) => {
+    if (photoPress?.id === e.pointerId && Math.hypot(e.clientX - photoPress.x, e.clientY - photoPress.y) > 6) {
+      photoPress = null;
+    }
+  });
+  canvas.addEventListener("pointercancel", () => { photoPress = null; });
+  canvas.addEventListener("pointerup", (e) => {
+    const press = photoPress;
+    photoPress = null;
+    if (!press || press.id !== e.pointerId || Math.hypot(e.clientX - press.x, e.clientY - press.y) > 6) return;
+    const bounds = canvas.getBoundingClientRect();
+    photoPointer.set((e.clientX - bounds.left) / bounds.width * 2 - 1, -(e.clientY - bounds.top) / bounds.height * 2 + 1);
+    scene.updateMatrixWorld(true);
+    camera.updateMatrixWorld(true);
+    photoRaycaster.setFromCamera(photoPointer, camera);
+    const planes = photoObjects.filter(o => o.plane.material.opacity > 0.1).map(o => o.plane);
+    const hit = photoRaycaster.intersectObjects(planes, false)[0];
+    if (!hit) return;
+    const obj = photoObjects.find(o => o.plane === hit.object);
+    bus.emit("photo:selected", photos.find(rec => rec.id === obj.id));
+  });
+
   clock = new THREE.Clock();
 
   treeRoot = new THREE.Group();

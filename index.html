@@ -198,6 +198,7 @@
     </div>
 
     <div class="memory-panel__body">
+      <fieldset class="memory-import" id="memory-import">
       <div class="dropzone" id="dropzone" tabindex="0">
         <div class="dropzone__icon">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round">
@@ -212,6 +213,7 @@
       <div class="or-divider">或从文档插入</div>
       <textarea id="memory-text" rows="3" placeholder="粘贴图片链接、data:image 地址或本地图片路径，每行 / 逗号分隔…"></textarea>
       <button class="text-action" id="memory-add-text">插入到圣诞树 <span>↗</span></button>
+      </fieldset>
 
       <div class="memory-list-head">
         <span>已收藏的瞬间</span>
@@ -220,8 +222,16 @@
       <div class="memory-list" id="memory-list"></div>
     </div>
 
-    <div class="memory-panel__foot">每一张，都是我想和你重看的风景</div>
+    <div class="memory-panel__foot" id="share-controls">
+      <button class="share-button" id="share-album" type="button"><span data-share-icon="share"></span><span id="share-label">生成分享链接</span></button>
+      <p class="share-status" id="share-status" role="status" aria-live="polite"></p>
+      <div class="share-result" id="share-result" hidden>
+        <input id="share-link" readonly aria-label="相册分享链接">
+        <button class="icon-btn" id="share-copy" type="button" title="复制链接" aria-label="复制链接"><span data-share-icon="copy"></span></button>
+      </div>
+    </div>
   </section>
+  <p class="shared-album-status" id="shared-album-status" role="status" aria-live="polite" hidden></p>
 
   <!-- ============ 题字编辑弹窗 ============ -->
   <div class="dedication-editor" id="dedication-editor" role="dialog" aria-modal="true" aria-label="修改题字">

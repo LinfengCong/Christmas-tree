@@ -22,6 +22,10 @@
 
 # ===== 依赖目录（本项目已把依赖本地化到 vendor/，无需 node_modules） =====
 node_modules/
+.env*
+!.env.example
+supabase/.temp/
+supabase/.branches/
 
 # ===== 系统与编辑器文件 =====
 .DS_Store

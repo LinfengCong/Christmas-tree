@@ -1,0 +1,4 @@
+project_id = "christmas-tree"
+
+[functions.albums]
+verify_jwt = false

@@ -5,12 +5,19 @@ import { bootScene, addPhoto, removePhoto, getScreenPhotos, highlightPhoto, puls
 import { HandLandmarker, FilesetResolver } from "./vendor/mediapipe/vision_bundle.mjs";
 import { gesture, photos, bus } from "./store.js";
 import { recognize, applyTakeover, updateTrainer, initTrainer, showTrainer, resetRecognition, setPreviewMode, togglePreviewMode, config as learnConfig } from "./gesture-learn.js";
+import { isSharedAlbum, loadSharedAlbum, publishAlbum } from "./album-share.js";
+import createIcon from "./vendor/lucide/createElement.js";
+import ShareIcon from "./vendor/lucide/icons/share-2.js";
+import CopyIcon from "./vendor/lucide/icons/copy.js";
 
 console.log("✅ app.js loaded");
 
 /* --------------------- DOM --------------------- */
 const $ = (id) => document.getElementById(id);
 const root = $("experience");
+if (isSharedAlbum) root.classList.add("shared-album");
+let sharing = false;
+let pendingFiles = 0;
 const els = {
   intro: $("intro"),
   startCamera: $("start-camera"),
@@ -244,6 +251,7 @@ function applyDedication(text) {
 }
 
 function saveDedication() {
+  if (sharing || isSharedAlbum) return;
   const value = els.dedicationInput.value.trim();
   applyDedication(value);
   try { localStorage.setItem(DEDICATION_KEY, dedicationText); } catch (e) { /* 隐私模式下忽略 */ }
@@ -252,6 +260,7 @@ function saveDedication() {
 }
 
 function openDedicationEditor() {
+  if (sharing || isSharedAlbum) return;
   els.dedicationInput.value = dedicationText;
   updateDedicationCount();
   fitName(els.dedicationPreviewName, dedicationText);
@@ -287,6 +296,7 @@ window.addEventListener("resize", () => {
 
 // 初始化：读取本地保存的题字
 (() => {
+  if (isSharedAlbum) { applyDedication(""); return; }
   let saved = "亲爱的";
   try { saved = localStorage.getItem(DEDICATION_KEY) ?? "亲爱的"; } catch (e) { /* 忽略 */ }
   applyDedication(saved);
@@ -333,7 +343,10 @@ async function loadHandModel() {
     modelResolve?.(modelOk);
   }
 }
-loadHandModel();
+if (isSharedAlbum) {
+  els.startDemo.textContent = "查看相册";
+  modelResolve(false);
+} else loadHandModel();
 
 /* ============================================================
    三、手势分类
@@ -961,7 +974,7 @@ bus.on("photo:selected", openViewer);
 els.viewer.addEventListener("click", () => closeViewer());
 els.randomPhotoBtn.addEventListener("click", () => {
   if (!photos.length) {
-    showToast("还没有照片，请先在「回忆」中添加照片");
+    showToast(isSharedAlbum ? "相册尚未加载完成，请稍后重试" : "还没有照片，请先在「回忆」中添加照片");
     return;
   }
   openViewer(photos[Math.floor(Math.random() * photos.length)]);
@@ -996,8 +1009,8 @@ function renderMemory() {
     del.className = "memory-card__remove";
     del.setAttribute("aria-label", "删除照片");
     del.textContent = "×";
-    del.addEventListener("click", (e) => { e.stopPropagation(); removePhoto(rec.id); });
-    card.appendChild(del);
+    del.addEventListener("click", (e) => { e.stopPropagation(); if (!sharing) removePhoto(rec.id); });
+    if (!isSharedAlbum) card.appendChild(del);
 
     const open = () => { closeMemory(); openViewer(rec); };
     card.addEventListener("click", open);
@@ -1013,6 +1026,24 @@ renderMemory();
 // 只保存图片和标题，避免把 Three.js 运行对象写入本机相册。
 let photoDb = null;
 const photoStorageReady = (async () => {
+  if (isSharedAlbum) {
+    $("memory-import").hidden = true;
+    $("share-controls").hidden = true;
+    els.dedicationEdit.hidden = true;
+    const status = $("shared-album-status");
+    status.hidden = false;
+    status.textContent = "正在加载相册…";
+    try {
+      const album = await loadSharedAlbum();
+      applyDedication(album.dedication);
+      album.photos.forEach(rec => addPhoto(rec.url, rec.caption));
+      status.hidden = true;
+    } catch (e) {
+      status.textContent = e.message;
+      status.classList.add("shared-album-error");
+    }
+    return;
+  }
   try {
     const db = await new Promise((resolve, reject) => {
       const request = indexedDB.open("xmas-photos-v1:" + new URL(".", location.href).pathname, 1);
@@ -1033,6 +1064,44 @@ const photoStorageReady = (async () => {
   bus.on("photo:added", savePhotos);
   bus.on("photo:removed", savePhotos);
 })();
+
+for (const [name, icon] of [["share", ShareIcon], ["copy", CopyIcon]]) {
+  document.querySelector(`[data-share-icon="${name}"]`).appendChild(createIcon(icon, { "aria-hidden": "true" }));
+}
+$("share-album").addEventListener("click", async () => {
+  if (sharing || isSharedAlbum) return;
+  await photoStorageReady;
+  if (sharing) return;
+  const status = $("share-status");
+  if (pendingFiles) { status.textContent = "照片正在读取，请稍后再生成链接"; return; }
+  if (!photos.length) { status.textContent = "请先添加照片"; return; }
+  sharing = true;
+  root.classList.add("is-sharing");
+  $("memory-import").disabled = true;
+  $("share-album").disabled = true;
+  els.dedicationEdit.disabled = true;
+  $("share-result").hidden = true;
+  const progress = text => { $("share-label").textContent = text; status.textContent = text; };
+  try {
+    const link = await publishAlbum(photos.map(({ src, caption }) => ({ src, caption })), dedicationText, progress);
+    $("share-link").value = link;
+    $("share-result").hidden = false;
+    status.textContent = "分享链接已生成";
+  } catch (e) { status.textContent = e.message; }
+  finally {
+    sharing = false;
+    root.classList.remove("is-sharing");
+    $("memory-import").disabled = false;
+    $("share-album").disabled = false;
+    els.dedicationEdit.disabled = false;
+    $("share-label").textContent = "生成分享链接";
+  }
+});
+$("share-copy").addEventListener("click", async () => {
+  try { await navigator.clipboard.writeText($("share-link").value); $("share-status").textContent = "链接已复制"; }
+  catch { $("share-link").select(); $("share-status").textContent = "请复制选中的链接"; }
+});
+window.addEventListener("hashchange", () => location.reload());
 
 function savePhotos() {
   const failed = () => queueMicrotask(() => showToast("照片未能保存到本机，请检查浏览器存储权限或剩余空间", 5000));
@@ -1063,12 +1132,17 @@ els.memoryScrim.addEventListener("click", closeMemory);
 
 /** 批量添加图片文件 */
 async function addFiles(files) {
+  if (sharing || isSharedAlbum) return;
   files = [...files];
+  pendingFiles++;
   await photoStorageReady;
+  pendingFiles--;
   let n = 0;
   for (const f of files) {
     if (!f.type.startsWith("image/")) continue;
     const reader = new FileReader();
+    pendingFiles++;
+    reader.onloadend = () => pendingFiles--;
     reader.onload = (e) => {
       addPhoto(e.target.result, f.name.replace(/\.[^.]+$/, ""));
       n++;
@@ -1091,6 +1165,7 @@ els.dropzone.addEventListener("drop", (e) => addFiles(e.dataTransfer.files));
 
 /** 通过“文档”批量插入：每行一个图片链接 / data:image / 本地图片路径 */
 els.textAdd.addEventListener("click", async () => {
+  if (sharing || isSharedAlbum) return;
   await photoStorageReady;
   const text = els.textInput.value.trim();
   if (!text) { showToast("先粘贴图片链接或路径"); return; }
@@ -1116,6 +1191,7 @@ function hideIntro() { els.intro.classList.add("is-leaving"); }
 // 只加载一次；用 url 去重，避免和用户通过面板上传的同名图重复。
 let localPhotosLoaded = false;
 async function loadLocalPhotos() {
+  if (isSharedAlbum) return;
   if (localPhotosLoaded) return;
   localPhotosLoaded = true;
   await photoStorageReady;
@@ -1144,6 +1220,7 @@ async function loadLocalPhotos() {
 const WELCOME_SEEN_KEY = "xmas-welcome-seen-v1";
 let welcomeTimer = null;
 function showWelcomeOnce() {
+  if (isSharedAlbum) return;
   let seen = false;
   try { seen = localStorage.getItem(WELCOME_SEEN_KEY) === "1"; } catch (e) { /* 忽略 */ }
   if (seen || !els.welcomeCard) return;

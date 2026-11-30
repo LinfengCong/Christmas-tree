@@ -6,7 +6,8 @@
   "private": false,
   "scripts": {
     "start": "node server.js",
-    "dev": "node server.js"
+    "dev": "node server.js",
+    "test:sharing": "node --test tests/album-api.test.mjs"
   },
   "keywords": [
     "threejs",

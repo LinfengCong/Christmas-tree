@@ -972,12 +972,20 @@ function closeViewer(silent = false) {
 // 手动关闭入口（点击照片、背景、关闭按钮或 Esc）
 bus.on("photo:selected", openViewer);
 els.viewer.addEventListener("click", () => closeViewer());
+const drawnPhotoIds = new Set();
 els.randomPhotoBtn.addEventListener("click", () => {
   if (!photos.length) {
     showToast(isSharedAlbum ? "相册尚未加载完成，请稍后重试" : "还没有照片，请先在「回忆」中添加照片");
     return;
   }
-  openViewer(photos[Math.floor(Math.random() * photos.length)]);
+  let remaining = photos.filter(photo => !drawnPhotoIds.has(photo.id));
+  if (!remaining.length) {
+    drawnPhotoIds.clear();
+    remaining = photos;
+  }
+  const selected = remaining[Math.floor(Math.random() * remaining.length)];
+  drawnPhotoIds.add(selected.id);
+  openViewer(selected);
 });
 
 /* ============================================================

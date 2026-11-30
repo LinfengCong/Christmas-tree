@@ -47,7 +47,9 @@ export const ALBUM_API_URL = "https://YOUR_PROJECT_REF.supabase.co/functions/v1/
 
 这个地址不是密钥。`SUPABASE_SERVICE_ROLE_KEY` 由云端函数运行环境自动提供，绝不能写入网页。
 
-先在本地验证前端连接真实云端：如需本地访问，暂时在 `ALLOWED_ORIGINS` 加上实际本地来源（用逗号分隔）。检查完整上传、独立浏览器读取、原链接不可变、错误处理、清理任务和原本机相册恢复后，再上传更新的前端文件及 `vendor/lucide/` 到 GitHub。原站点地址不变，分享链接使用 `#album=<UUID>`。
+如果 `db push` 在本机直连数据库超时，可运行 `scripts/deploy-sharing.cjs`，传入官方 Supabase CLI 可执行文件的完整路径和项目编号。该脚本通过官方管理接口执行事务迁移、登记迁移版本、配置函数与 Vault、部署函数并验证清理接口，不依赖本机直连云数据库。它只会生成临时部署秘密，完成或失败后都删除临时文件；不要把命令错误的原始输出公开。
+
+先在本地验证前端连接真实云端：如需本地访问，暂时在 `ALLOWED_ORIGINS` 加上实际本地来源（用逗号分隔）。检查完整上传、独立浏览器读取、原链接不可变、错误处理、清理任务和原本机相册恢复后，移除临时本地来源，再上传更新的前端文件及 `vendor/lucide/` 到 GitHub。原站点地址不变，分享链接使用 `#album=<UUID>`。
 
 ## 接口
 

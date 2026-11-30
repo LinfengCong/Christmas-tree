@@ -32,7 +32,7 @@ try {
   command(["db", "query", "--remote=" + projectRef, "--file", migrationFile]);
   const secret = randomBytes(32).toString("hex");
   const secretFile = path.join(temporary, "function.env");
-  fs.writeFileSync(secretFile, `ALLOWED_ORIGINS=https://linfengcong.github.io,http://127.0.0.1:5173\nCLEANUP_SECRET=${secret}\n`, { mode: 0o600 });
+  fs.writeFileSync(secretFile, `ALLOWED_ORIGINS=https://linfengcong.github.io\nCLEANUP_SECRET=${secret}\n`, { mode: 0o600 });
   console.log("Installing function configuration...");
   command(["secrets", "set", "--remote=" + projectRef, "--env-file", secretFile]);
   console.log("Deploying album function...");
